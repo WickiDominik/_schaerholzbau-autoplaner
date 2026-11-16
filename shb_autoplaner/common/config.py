@@ -19,6 +19,13 @@ class Toleranzen:
     modell_mm: float = 10.0
     # Detailfinder: Punkte näher als dieser Abstand werden zusammengefasst
     punkt_mm: float = 1.0
+    # Detailfinder: Strahlabstand auf einer Kontaktfläche und Höchstzahl Strahlen je Richtung
+    raster_mm: float = 200.0
+    strahlen_max: int = 40
+    # Detailfinder: Radius des Strahlzylinders in Cadwork
+    strahl_radius_mm: float = 1.0
+    # Detailfinder: Winkel zwischen Bauteilen werden für den Detailtyp darauf gerundet
+    winkel_raster_grad: float = 5.0
 
 
 TOLERANZEN = Toleranzen()

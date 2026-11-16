@@ -11,11 +11,9 @@ from dataclasses import dataclass
 
 # (Modul, Funktion, wofür)
 BENOETIGT: tuple[tuple[str, str, str], ...] = (
-    ("element_controller", "get_elements_in_contact", "Detailfinder: Vorfilter berührende Elemente"),
-    ("element_controller", "get_element_contact_vertices", "Detailfinder: Kontaktpunkte"),
-    ("element_controller", "get_element_contact_facets", "Detailfinder: Kontaktflächen"),
     ("element_controller", "cast_ray_and_get_element_intersections", "Detailfinder: Raycasting mit Toleranz"),
-    ("geometry_controller", "get_element_facets", "Detailfinder: Flächennormalen"),
+    ("geometry_controller", "get_element_vertices", "Detailfinder: Eckpunkte der Hüllenvolumen"),
+    ("visualization_controller", "set_active", "Detailfinder: Details im Modell zeigen"),
     ("geometry_controller", "get_xl", "Matcher: Elementachsen"),
     ("geometry_controller", "get_zl", "Matcher: Elementachsen"),
     ("attribute_controller", "set_user_attribute", "Matcher: BTA ins Modell schreiben"),

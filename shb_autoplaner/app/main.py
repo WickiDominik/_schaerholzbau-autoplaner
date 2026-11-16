@@ -6,9 +6,6 @@ Matcher und Detailfinder folgen in Phase 2 und 3.
 
 from __future__ import annotations
 
-import tkinter as tk
-from tkinter import ttk
-
 from shb_autoplaner.cadwork_api.api_check import fehlende, pruefe_api
 from shb_autoplaner.common.config import APP_TITEL
 
@@ -24,6 +21,9 @@ def _api_text() -> str:
 
 
 def cadwork_menu() -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
     root = tk.Tk()
     root.title(APP_TITEL)
     frame = ttk.Frame(root, padding=16)

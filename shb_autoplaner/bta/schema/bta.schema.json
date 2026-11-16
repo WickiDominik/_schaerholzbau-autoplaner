@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schaerholzbau.ch/autoplaner/bta.schema.json",
+  "title": "Bauteilaufbauten (bta.json)",
+  "description": "Katalog der Bauteilaufbauten eines Projekts. Quelle heute: Bauteilkatalog-PDF, später Dokwood.",
+  "type": "object",
+  "required": ["schema_version", "aufbauten"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "quelle": {
+      "type": "object",
+      "description": "Herkunft, z.B. {\"typ\": \"bauteilkatalog_pdf\", \"datei\": \"...\", \"seiten\": 7}"
+    },
+    "aufbauten": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["bta_nr", "code", "bezeichnung", "kategorie", "gesamtdicke_mm", "schichten", "reihenfolge"],
+        "properties": {
+          "bta_nr": {"type": "string", "description": "Nummer im Plankopf, z.B. 'BTA AW 01'"},
+          "code": {"type": "string", "description": "Code im Modell, z.B. 'AW 1.1'; leer, wenn der Katalog keinen nennt"},
+          "bezeichnung": {"type": "string"},
+          "kategorie": {"enum": ["aussenwand", "innenwand", "decke", "dach", "boden", "unbekannt"]},
+          "gesamtdicke_mm": {"type": ["number", "null"]},
+          "reihenfolge": {"enum": ["aussen_nach_innen", "oben_nach_unten", "seite_a_nach_b", "wie_katalog"]},
+          "warnungen": {"type": "array", "items": {"type": "string"}},
+          "schichten": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["pos", "ebene", "material", "dicke_mm", "funktion"],
+              "properties": {
+                "pos": {"type": "integer", "minimum": 1},
+                "ebene": {"type": "integer", "minimum": 1, "description": "Schichten derselben Ebene liegen nebeneinander (z.B. Ständer und Dämmung)"},
+                "material": {"type": "string"},
+                "dicke_mm": {"type": ["number", "null"], "minimum": 0},
+                "funktion": {"enum": ["tragend", "daemmung", "luftdicht", "abdichtung", "lattung", "installation", "beplankung", "bekleidung", "schuettung", "hohlraum", "sonstige"]},
+                "bemerkung": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

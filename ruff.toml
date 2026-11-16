@@ -1,0 +1,5 @@
+# Statische Prüfung (läuft in GitHub Actions, lokal: `ruff check .`)
+target-version = "py312"
+
+[lint]
+select = ["E9", "F", "E722"]

@@ -1,5 +1,6 @@
-"""Kommandozeile: Bauteilkatalog-PDF in bta.json umwandeln.
+"""Kommandozeile: BTA-Excel oder Bauteilkatalog-PDF in bta.json umwandeln.
 
+    python -m shb_autoplaner.bta BTA_Projekt.xlsm -o bta.json
     python -m shb_autoplaner.bta katalog.pdf -o bta.json
 """
 
@@ -9,16 +10,22 @@ import argparse
 import sys
 
 from shb_autoplaner.bta.model import pruefe
-from shb_autoplaner.bta.pdf_parser import lese_pdf
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Bauteilkatalog (PDF) in bta.json umwandeln")
-    parser.add_argument("pdf", help="Bauteilkatalog als PDF")
+    parser = argparse.ArgumentParser(description="BTA-Excel oder Bauteilkatalog (PDF) in bta.json umwandeln")
+    parser.add_argument("quelle", help="BTA-Excel (.xlsm/.xlsx) oder Bauteilkatalog (.pdf)")
     parser.add_argument("-o", "--ausgabe", default="bta.json", help="Zieldatei (Vorgabe: bta.json)")
     args = parser.parse_args(argv)
 
-    katalog = lese_pdf(args.pdf)
+    if args.quelle.lower().endswith(".pdf"):
+        from shb_autoplaner.bta.pdf_parser import lese_pdf
+
+        katalog = lese_pdf(args.quelle)
+    else:
+        from shb_autoplaner.bta.excel_reader import lese_excel
+
+        katalog = lese_excel(args.quelle)
     for a in katalog.aufbauten:
         print(f"{a.schluessel:<12} {a.kategorie:<11} {a.gesamtdicke_mm} mm, {len(a.schichten)} Schichten  {a.bezeichnung}")
         for w in a.warnungen:

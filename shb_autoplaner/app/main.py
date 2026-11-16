@@ -1,7 +1,7 @@
 """Startfenster des Autoplaners in Cadwork.
 
-Phase 0: zeigt, ob die Cadwork-API alle benötigten Funktionen hat.
-Matcher und Detailfinder folgen in Phase 2 und 3.
+Zeigt, ob die Cadwork-API alle benötigten Funktionen hat, und startet den
+Matcher (Phase 2). Der Detailfinder folgt in Phase 3.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def cadwork_menu() -> None:
     frame.pack(fill="both", expand=True)
 
     ttk.Label(frame, text=APP_TITEL, font=("Segoe UI", 14, "bold")).pack(anchor="w")
-    ttk.Label(frame, text="Phase 0: Prüfung der Cadwork-Version").pack(anchor="w", pady=(0, 8))
+    ttk.Label(frame, text="Prüfung der Cadwork-Version").pack(anchor="w", pady=(0, 8))
 
     text = tk.Text(frame, width=100, height=14, wrap="none")
     text.insert("1.0", _api_text())
@@ -39,7 +39,12 @@ def cadwork_menu() -> None:
 
     knoepfe = ttk.Frame(frame)
     knoepfe.pack(fill="x", pady=(8, 0))
-    ttk.Button(knoepfe, text="Matcher (folgt)", state="disabled").pack(side="left")
+    def matcher_oeffnen() -> None:
+        from shb_autoplaner.matcher.fenster import zeige_matcher
+
+        zeige_matcher(root)
+
+    ttk.Button(knoepfe, text="Matcher: BTA zuordnen", command=matcher_oeffnen).pack(side="left")
     ttk.Button(knoepfe, text="Detailfinder (folgt)", state="disabled").pack(side="left", padx=8)
     ttk.Button(knoepfe, text="Schliessen", command=root.destroy).pack(side="right")
 

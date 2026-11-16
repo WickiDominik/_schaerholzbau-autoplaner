@@ -14,36 +14,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from shb_autoplaner.bta.funktionen import funktion_fuer
 from shb_autoplaner.bta.model import KUERZEL, Bauteilaufbau, BtaKatalog, Schicht
 
 _DICKE = re.compile(r"^(\d+(?:[.,]\d+)?)\s*mm$", re.IGNORECASE)
 _BTA_NR = re.compile(r"\b(BTA|BRA)\s+([A-Z]{2})\s+(\d+)\b")
 _CODE = re.compile(r"\b(AW|IW|DE|DA|BO)\s+(\d+\.\d+)\b")
 _KATEGORIE_WORTE = ("Aussenwand", "Innenwand", "Geschossdecke", "Decke", "Dachaufbau", "Dach", "Boden")
-
-# Reihenfolge zählt: der erste Treffer bestimmt die Funktion. Stichworte sind reguläre
-# Ausdrücke (klein geschrieben); "(?<!g)estrich" verhindert einen Treffer in "gestrichen".
-_FUNKTION_STICHWORTE: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("luftdicht", ("luftdicht", "dampfbremse", "dampfsperre")),
-    ("abdichtung", ("abdichtung", "fassadenbahn", "trennlage", "drain", "unterdachbahn")),
-    ("installation", ("metallständer", "installationsebene")),
-    ("daemmung", ("dämmung", "mineralwolle", "mineralfaser", "zellulose", "holzfaser")),
-    ("lattung", ("lattenrost", "lattung")),
-    ("tragend", ("konstruktionsholz", "brettschichtholz", "vollholz", "brettsperrholz", "clt", "statisch")),
-    ("hohlraum", ("hohlraum",)),
-    ("schuettung", ("schüttung", "splitt", "unterlagsboden", r"(?<!g)estrich")),
-    ("beplankung", ("osb", "gipsfaser", "spundschalung", "dreischichtplatte", "sperrholz", "weichfaser", "mdf")),
-    ("bekleidung", ("schalung", "gipskarton", "täfer", "linoleum", "parkett", "plattenbelag", "begrünung")),
-)
-
-
-def funktion_fuer(material: str) -> str:
-    text = material.lower()
-    for funktion, stichworte in _FUNKTION_STICHWORTE:
-        if any(re.search(w, text) for w in stichworte):
-            return funktion
-    return "sonstige"
-
 
 def _zahl(text: str) -> float:
     wert = float(text.replace(",", "."))

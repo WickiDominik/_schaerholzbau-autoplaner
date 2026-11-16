@@ -1,7 +1,7 @@
 """User-Attribute, in die der Autoplaner schreibt.
 
-Die Nummern sind Vorschläge und müssen mit der Attributbelegung im Betrieb
-abgeglichen werden, bevor der Matcher schreibt (Phase 2).
+Der 900er-Bereich ist im Betrieb frei (Domi, 16.11.2026). Das BTA-Plugin nutzt
+300–399 und liest den BTA-Namen eines Hüllenvolumens aus User-Attribut 13.
 """
 
 from __future__ import annotations
@@ -14,6 +14,9 @@ class UserAttribut:
     nummer: int
     name: str
 
+
+# vom BTA-Plugin (_bta-cadwork-plugin, fill_volume) gelesen: BTA-Name am Hüllenvolumen
+BTA_PLUGIN_NAME = UserAttribut(13, "BTA-Name")
 
 BTA_CODE = UserAttribut(901, "BTA")
 BTA_AUSSENSEITE = UserAttribut(902, "BTA Aussenseite")

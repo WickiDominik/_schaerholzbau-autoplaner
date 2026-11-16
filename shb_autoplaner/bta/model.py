@@ -4,7 +4,8 @@ Schichten stehen in der Reihenfolge des Katalogs: bei Aussenwand und Dach von
 aussen nach innen, bei Decken von oben nach unten, bei Innenwänden von Seite A
 nach Seite B. Schichten, die in derselben Ebene liegen (z.B. Konstruktionsholz
 und Dämmung dazwischen), haben dieselbe Ebenen-Nummer; die Gesamtdicke ist die
-Summe der Ebenen.
+Summe der Ebenen. Kommt der Aufbau aus dem BTA-Excel, trägt jede Schicht ihre
+wirksame Dicke ("Dicke eff."), und die Gesamtdicke ist deren Summe.
 """
 
 from __future__ import annotations
@@ -52,6 +53,10 @@ class Schicht:
     dicke_mm: float | None
     funktion: str = "sonstige"
     bemerkung: str = ""
+    # Nur aus dem BTA-Excel: wirksame Dicke, CAD-Material, Hauptschicht ("Schicht?")
+    dicke_eff_mm: float | None = None
+    cad_material: str = ""
+    hauptschicht: bool = True
 
 
 @dataclass
@@ -64,6 +69,8 @@ class Bauteilaufbau:
     schichten: list[Schicht] = field(default_factory=list)
     reihenfolge: str = ""
     warnungen: list[str] = field(default_factory=list)
+    # Neigung in Grad wie im BTA-Excel: Wand 90, Decke 0, Dach nach Dachneigung
+    neigung_grad: float | None = None
 
     def __post_init__(self) -> None:
         if not self.reihenfolge:
@@ -75,6 +82,8 @@ class Bauteilaufbau:
         return self.code or self.bta_nr
 
     def summe_ebenen_mm(self) -> float:
+        if self.schichten and all(s.dicke_eff_mm is not None for s in self.schichten):
+            return sum(s.dicke_eff_mm for s in self.schichten)
         dicken: dict[int, float] = {}
         for s in self.schichten:
             if s.dicke_mm is not None:

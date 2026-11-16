@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PluginInfo>
+  <Version>0.2.0.0</Version>
+  <Date>2026-11-16</Date>
+  <Author>schaerholzbau AG</Author>
+  <Name>
+    <Text language="German">schaerholzbau Autoplaner</Text>
+    <Text language="English">schaerholzbau Autoplaner</Text>
+  </Name>
+  <Description>
+    <Text language="German">
+<![CDATA[
+Ordnet Bauteilaufbauten dem Hüllenmodell zu, findet Punkt- und Liniendetails und plant sie ein.
+]]>
+    </Text>
+    <Text language="English">
+<![CDATA[
+Assigns build-ups to the envelope model, finds point and line details and places them.
+]]>
+    </Text>
+  </Description>
+</PluginInfo>

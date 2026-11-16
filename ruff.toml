@@ -1,0 +1,6 @@
+# Statische Prüfung (läuft in GitHub Actions, lokal: `ruff check .`)
+target-version = "py312"
+extend-exclude = ["shb_autoplaner/vendor"]
+
+[lint]
+select = ["E9", "F", "E722"]

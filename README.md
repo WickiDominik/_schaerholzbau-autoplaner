@@ -10,8 +10,8 @@ Plan und Entscheide: [Implementierungsplan Planungskette LignoAI](https://claude
 |---|---|---|
 | 0 | Plugin-Gerüst, Prüfung der Cadwork-API | umgesetzt |
 | 1 | BTA-Datenmodell `bta.json`, Leser für BTA-Excel und Bauteilkatalog-PDF | umgesetzt |
-| 2 | Matcher: BTA aus dem BTA-Excel den Hüllenelementen zuordnen | umgesetzt, in Cadwork noch nicht getestet |
-| 3 | Detailfinder: Punkt- und Liniendetails finden | offen |
+| 2 | Matcher: BTA aus dem BTA-Excel den Hüllenelementen zuordnen (später per API aus Dokwood) | umgesetzt, in Cadwork noch nicht getestet |
+| 3 | Detailfinder: Punkt- und Liniendetails finden | umgesetzt, in Cadwork noch nicht getestet |
 | 4 | HSLU Detail Generator anbinden | offen |
 | 5 | LignoAI, Dokwood-Export | offen |
 
@@ -32,6 +32,21 @@ Der Matcher liest das BTA-Excel des Projekts (Vorlage aus dem [BTA-Plugin](https
 
 Die Logik steckt in `matcher/logik.py` und läuft ohne Cadwork; Toleranzen in `common/config.py`.
 
+## Detailfinder (Phase 3)
+
+Der Detailfinder sucht in den aktiven Hüllenvolumen alle Anschlüsse und fasst gleiche Anschlüsse zu Detailtypen zusammen:
+
+1. Hüllenvolumen aktivieren (am besten nach dem Matcher, damit jedes Element einen BTA hat), Autoplaner starten, "Detailfinder: Details suchen".
+2. "Aktive Elemente untersuchen". Für jedes Paar, das sich bis auf die Modelltoleranz nähert, wirft der Detailfinder ein Raster von Strahlen (alle 200 mm, höchstens 40 je Richtung) mit `cast_ray_and_get_element_intersections` gegen die echte Geometrie. Ein Strahl zählt als Kontakt, wenn zwischen den Elementen höchstens **10 mm Lücke** liegt oder sie sich überschneiden. So gehen auch ungenaue Modelle.
+3. Aus den Kontakten entstehen:
+   - **Liniendetails**: parallele Kontakte, die ein Element teilen und höchstens um dessen Dicke versetzt sind, werden ein Detail. Beispiel: AW EG, Decke und AW OG ergeben einen Geschossübergang, obwohl sich die beiden Wände nicht berühren.
+   - **Punktdetails**: wo Enden von Liniendetails mit verschiedenen Richtungen zusammentreffen (Gebäudeecke auf Deckenhöhe, Innenwand-Stoss).
+   - Flächenkontakte (z.B. zwei aufeinanderliegende Platten) werden gemeldet, sind aber kein Detail.
+4. Gleiche Details bekommen einen **Detailtyp** (`L01`, `P01` …). Gleich heisst: gleiche Art, gleiche Lagen (Wand, Decke, Dach), gleiche BTA und gleiche Winkel zwischen den Bauteilen (auf 5° gerundet). Jedes Detail hat eine ID wie `L01-003`.
+5. Im Baum Typen oder einzelne Details wählen und "Auswahl in Cadwork zeigen". "JSON speichern" schreibt alle Details mit Lage, Richtung, Länge und Elementen (Grundlage für den HSLU Detail Generator). "Detailtypen schreiben" setzt User-Attribut **910** (Detailtypen) und **911** (Detail-IDs) an jedes untersuchte Element.
+
+Die Logik (`detailfinder/kontakte.py`, `details.py`, `finder.py`) läuft ohne Cadwork; Toleranzen in `common/config.py`. Grenzen: Elemente, die sich nur an einer Kante berühren, gelten nicht als Kontakt; die Laufzeit wächst mit der Zahl der Strahlen (Testhaus mit 9 Elementen: 840 Strahlen).
+
 ## BTA-Excel oder Bauteilkatalog in bta.json umwandeln
 
 ```powershell
@@ -46,7 +61,7 @@ Unterstützt sind die Excel-Versionen mit Übersichtsseite "Übersicht", "Projek
 
 Den Repo-Ordner als `_schaerholzbau-autoplaner` ins Cadwork-Plugin-Verzeichnis kopieren (z.B. `C:\ProgramData\Cadwork\Userprofil\<Version>\3d\Plugins\`) und Cadwork neu starten. Der Ordnername muss zum Einstieg `_schaerholzbau-autoplaner.py` passen.
 
-Das Startfenster zeigt, ob die Cadwork-Version alle Funktionen hat, die Matcher und Detailfinder brauchen (Kontakte, Raycasting, User-Attribute), und öffnet den Matcher.
+Das Startfenster zeigt, ob die Cadwork-Version alle Funktionen hat, die Matcher und Detailfinder brauchen (Raycasting, Eckpunkte, User-Attribute), und öffnet Matcher und Detailfinder.
 
 ## Aufbau
 
@@ -61,7 +76,7 @@ shb_autoplaner/
 |- bta/                        Datenmodell, Excel- und PDF-Leser, Schema, Kommandozeile
 |- matcher/                    Phase 2: logik.py, cadwork_adapter.py, fenster.py
 |- vendor/pylightxl            Excel lesen (MIT, wie im BTA-Plugin)
-|- detailfinder/               Phase 3
+|- detailfinder/               Phase 3: geometrie, kontakte, details, finder, cadwork_adapter, fenster
 `- tests/unit/                 automatische Tests
 ```
 

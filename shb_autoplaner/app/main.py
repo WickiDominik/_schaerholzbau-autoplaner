@@ -1,7 +1,7 @@
 """Startfenster des Autoplaners in Cadwork.
 
 Zeigt, ob die Cadwork-API alle benötigten Funktionen hat, und startet den
-Matcher (Phase 2). Der Detailfinder folgt in Phase 3.
+Matcher (Phase 2) und den Detailfinder (Phase 3).
 """
 
 from __future__ import annotations
@@ -45,7 +45,12 @@ def cadwork_menu() -> None:
         zeige_matcher(root)
 
     ttk.Button(knoepfe, text="Matcher: BTA zuordnen", command=matcher_oeffnen).pack(side="left")
-    ttk.Button(knoepfe, text="Detailfinder (folgt)", state="disabled").pack(side="left", padx=8)
+    def detailfinder_oeffnen() -> None:
+        from shb_autoplaner.detailfinder.fenster import zeige_detailfinder
+
+        zeige_detailfinder(root)
+
+    ttk.Button(knoepfe, text="Detailfinder: Details suchen", command=detailfinder_oeffnen).pack(side="left", padx=8)
     ttk.Button(knoepfe, text="Schliessen", command=root.destroy).pack(side="right")
 
     root.mainloop()

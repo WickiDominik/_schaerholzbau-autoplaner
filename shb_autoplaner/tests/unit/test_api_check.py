@@ -36,13 +36,6 @@ class TestApiCheck(unittest.TestCase):
         punkte = pruefe_api()
         self.assertEqual(len(fehlende(punkte)), len(BENOETIGT))
 
-    def test_startfenster_text(self):
-        from shb_autoplaner.app import main
-
-        text = main._api_text()
-        self.assertIn("fehlen", text)
-        self.assertIn("cast_ray_and_get_element_intersections", text)
-
 
 if __name__ == "__main__":
     unittest.main()

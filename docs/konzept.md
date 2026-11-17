@@ -20,4 +20,4 @@ Art + Topologie + beide BTA sortiert + Winkelklasse, z.B. `Linie|Wand-Decke|AW 1
 
 ## Cadwork-API
 
-Alle benötigten Funktionen sind in cwapi3d 32 (Cadwork SP 2025) vorhanden: `get_elements_in_contact`, `get_element_contact_vertices`, `get_element_contact_facets`, `cast_ray_and_get_element_intersections`, `get_element_facets`, `set_user_attribute`. Das Startfenster prüft das bei jeder Installation.
+Alle benötigten Funktionen sind in cwapi3d 32 (Cadwork SP 2025) vorhanden, u.a. `cast_ray_and_get_element_intersections`, `get_element_vertices` und `set_user_attribute`. Das Hauptfenster prüft das bei jedem Start. Vor jedem Aufruf muss `cadwork` geladen sein, sonst kennt Python den Typ `point_3d` nicht.

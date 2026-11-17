@@ -2,5 +2,5 @@
 
 - logik.py: Zuordnung ohne Cadwork (Lage, Neigung, Dicke, Name), getestet
 - cadwork_adapter.py: Elemente lesen, Attribute schreiben (13 für das BTA-Plugin, 901–903)
-- fenster.py: Dialog zum Prüfen und Korrigieren
+- Oberfläche: shb_autoplaner/ui/schritt_zuordnen.py
 """

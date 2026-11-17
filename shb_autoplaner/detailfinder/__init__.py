@@ -4,5 +4,5 @@
 - kontakte: Kontakte per Raycasting, mit Lücken und Überschneidungen bis zur Modelltoleranz
 - details: Linien- und Punktdetails, Detailtypen
 - finder: Ablauf und JSON-Ausgabe
-- cadwork_adapter, fenster: Anbindung an Cadwork
+- cadwork_adapter: Anbindung an Cadwork; Oberfläche in shb_autoplaner/ui/schritt_details.py
 """

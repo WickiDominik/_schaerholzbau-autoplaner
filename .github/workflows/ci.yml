@@ -25,5 +25,7 @@ jobs:
         run: python -m compileall -q shb_autoplaner _schaerholzbau-autoplaner.py
       - name: Statische Prüfung (ruff)
         run: ruff check .
+      - name: Anzeige für die Fenster-Tests
+        run: sudo apt-get install -y -q xvfb
       - name: Unit-Tests
-        run: python -m unittest discover -s shb_autoplaner/tests/unit -p "test_*.py" -v
+        run: xvfb-run -a python -m unittest discover -s shb_autoplaner/tests/unit -p "test_*.py" -v

@@ -1,48 +1,29 @@
-import sys
-import types
 import unittest
 
 from shb_autoplaner.common import attributes as attr
 from shb_autoplaner.matcher import cadwork_adapter as cad
 from shb_autoplaner.matcher.logik import HuellElement, Zuordnung, setze_von_hand
+from shb_autoplaner.tests.unit.fake_cadwork import FakeCadworkBasis
 from shb_autoplaner.tests.unit.test_matcher import KATALOG
 
 
-class Punkt:
-    def __init__(self, x, y, z):
-        self.x, self.y, self.z = x, y, z
-
-
-class FakeCadwork:
-    """Ersetzt attribute_/geometry_controller für die Tests."""
+class FakeCadwork(FakeCadworkBasis):
+    """Ersetzt die Cadwork-Controller für die Tests."""
 
     def __init__(self):
+        super().__init__()
         self.attribute: dict[tuple[int, int], str] = {(2, 13): "AW OG"}
         self.namen: dict[int, str] = {}
-        ac = types.ModuleType("attribute_controller")
+        ac, gc = self.ac, self.gc
         ac.get_name = lambda eid: f"Element {eid}"
         ac.get_group = lambda eid: "Hülle"
         ac.get_subgroup = lambda eid: ""
         ac.get_user_attribute = lambda eid, nr: self.attribute.get((eid, nr), "")
         ac.set_user_attribute = lambda ids, nr, wert: [self.attribute.__setitem__((i, nr), wert) for i in ids]
         ac.set_user_attribute_name = lambda nr, name: self.namen.__setitem__(nr, name)
-        gc = types.ModuleType("geometry_controller")
         gc.get_height = lambda eid: 453.0
-        gc.get_zl = lambda eid: Punkt(1, 0, 0)
-        gc.get_center_of_gravity = lambda eid: Punkt(eid * 1000.0, 0, 0)
-        self.module = {"attribute_controller": ac, "geometry_controller": gc}
-
-    def __enter__(self):
-        self.alt = {k: sys.modules.get(k) for k in self.module}
-        sys.modules.update(self.module)
-        return self
-
-    def __exit__(self, *exc):
-        for k, v in self.alt.items():
-            if v is None:
-                sys.modules.pop(k, None)
-            else:
-                sys.modules[k] = v
+        gc.get_zl = lambda eid: self.punkt(1, 0, 0)
+        gc.get_center_of_gravity = lambda eid: self.punkt(eid * 1000.0, 0, 0)
 
 
 class TestAdapter(unittest.TestCase):
@@ -83,17 +64,3 @@ class TestVonHand(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-
-try:
-    import tkinter  # noqa: F401
-    HAT_TK = True
-except ImportError:  # in manchen Python-Builds fehlt tkinter
-    HAT_TK = False
-
-
-@unittest.skipUnless(HAT_TK, "tkinter nicht installiert")
-class TestFensterImport(unittest.TestCase):
-    def test_fenster_laesst_sich_laden(self):
-        from shb_autoplaner.matcher import fenster
-
-        self.assertTrue(callable(fenster.zeige_matcher))

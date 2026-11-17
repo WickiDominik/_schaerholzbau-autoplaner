@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from shb_autoplaner.common import attributes as attr
+from shb_autoplaner.common.cadwork import api
 from shb_autoplaner.matcher.logik import HuellElement, Zuordnung
 
 
@@ -10,18 +11,11 @@ def _vektor(p) -> tuple[float, float, float]:
     return (float(p.x), float(p.y), float(p.z))
 
 
-def aktive_element_ids() -> list[int]:
-    import element_controller as ec
-
-    return list(ec.get_active_identifiable_element_ids())
-
-
 def lese_elemente(element_ids: list[int]) -> list[HuellElement]:
     """Liest Dicke (Höhe des Volumens), z-Achse, Schwerpunkt, Name, Gruppe und Attribut 13."""
 
-    import attribute_controller as ac
-    import geometry_controller as gc
-
+    c = api()
+    ac, gc = c.ac, c.gc
     elemente = []
     for eid in element_ids:
         elemente.append(
@@ -39,8 +33,7 @@ def lese_elemente(element_ids: list[int]) -> list[HuellElement]:
 
 
 def benenne_attribute() -> None:
-    import attribute_controller as ac
-
+    ac = api().ac
     for a in (attr.BTA_CODE, attr.BTA_AUSSENSEITE, attr.BTA_SICHERHEIT):
         ac.set_user_attribute_name(a.nummer, a.name)
 
@@ -51,8 +44,7 @@ def schreibe(zuordnungen: list[Zuordnung]) -> int:
     Liefert die Anzahl Elemente, die einen BTA erhalten haben.
     """
 
-    import attribute_controller as ac
-
+    ac = api().ac
     benenne_attribute()
     anzahl = 0
     for z in zuordnungen:

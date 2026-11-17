@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.0.0 – 2026-11-17
+
+- Fehler behoben: "TypeError: Unregistered type : point_3d" beim Detailfinder in Cadwork 2026. Alle Cadwork-Aufrufe laufen jetzt über `common/cadwork.py`, das vorher `cadwork` lädt.
+- Ein Hauptfenster mit geführtem Ablauf statt Startfenster und zwei Einzelfenstern: 1 Bauteilaufbauten laden, 2 BTA zuordnen, 3 Details finden. Design (Kopfband, Farben, Knöpfe, Statuszeile) aus dem Toolcenter.
+- BTA-Excel wird im Projektordner gesucht und je Projekt gemerkt; Element-Filter (aktive, sichtbare, alle) wie im Toolcenter; Modelltoleranz im Fenster einstellbar.
+- Fehler erscheinen in der Statuszeile und als Meldung statt nur in der Konsole.
+
 ## 0.3.0.0 – 2026-11-16
 
 - Detailfinder (Phase 3): findet in den aktiven Hüllenvolumen Linien- und Punktdetails per Raycasting in Cadwork, mit 10 mm Toleranz für Lücken und Überschneidungen. Details zwischen drei Bauteilen, die sich nicht alle berühren (AW EG, Decke, AW OG), werden ein Detail.

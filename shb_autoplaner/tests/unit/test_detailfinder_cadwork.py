@@ -1,23 +1,12 @@
-import sys
-import types
+import os
 import unittest
 
 from shb_autoplaner.common import attributes as attr
+from shb_autoplaner.common import cadwork as cw
 from shb_autoplaner.detailfinder import cadwork_adapter as cad
 from shb_autoplaner.detailfinder.finder import finde_details
+from shb_autoplaner.tests.unit.fake_cadwork import FakeCadworkBasis, Punkt
 from shb_autoplaner.tests.unit.test_detailfinder import haus
-
-try:
-    import tkinter  # noqa: F401
-
-    HAT_TK = True
-except ImportError:
-    HAT_TK = False
-
-
-class Punkt:
-    def __init__(self, x, y, z):
-        self.x, self.y, self.z = x, y, z
 
 
 class Treffer:
@@ -31,33 +20,28 @@ class Treffer:
         return self.daten[eid]
 
 
-class FakeCadwork:
+class FakeCadwork(FakeCadworkBasis):
     def __init__(self, quader):
+        super().__init__()
         self.quader = {q.element_id: q for q in quader}
         self.attribute: dict[tuple[int, int], str] = {(30, 13): "DE 1"}
         self.namen: dict[int, str] = {}
         self.aktiv: set[int] = set(self.quader)
         self.strahlen = []
-        ac = types.ModuleType("attribute_controller")
+        ac, gc, ec, vc = self.ac, self.gc, self.ec, self.vc
         ac.get_name = lambda eid: self.quader[eid].name
         ac.get_user_attribute = lambda eid, nr: self.attribute.get((eid, nr), "")
         ac.set_user_attribute = lambda ids, nr, wert: [self.attribute.__setitem__((i, nr), wert) for i in ids]
         ac.set_user_attribute_name = lambda nr, name: self.namen.__setitem__(nr, name)
-        gc = types.ModuleType("geometry_controller")
-        gc.get_element_vertices = lambda eid: [Punkt(*p) for p in self.quader[eid].eckpunkte()]
-        gc.get_xl = lambda eid: Punkt(*self.quader[eid].achsen[0])
-        gc.get_zl = lambda eid: Punkt(*self.quader[eid].achsen[2])
-        ec = types.ModuleType("element_controller")
+        gc.get_element_vertices = lambda eid: [self.punkt(*p) for p in self.quader[eid].eckpunkte()]
+        gc.get_xl = lambda eid: self.punkt(*self.quader[eid].achsen[0])
+        gc.get_zl = lambda eid: self.punkt(*self.quader[eid].achsen[2])
         ec.get_all_identifiable_element_ids = lambda: list(self.quader)
+        ec.get_active_identifiable_element_ids = lambda: sorted(self.aktiv)
         ec.cast_ray_and_get_element_intersections = self._strahl
-        vc = types.ModuleType("visualization_controller")
         vc.set_inactive = lambda ids: self.aktiv.difference_update(ids)
         vc.set_active = lambda ids: self.aktiv.update(ids)
         vc.zoom_active_elements = lambda: None
-        cw = types.ModuleType("cadwork")
-        cw.point_3d = Punkt
-        self.module = {"attribute_controller": ac, "geometry_controller": gc, "element_controller": ec,
-                       "visualization_controller": vc, "cadwork": cw}
 
     def _strahl(self, ids, start, ende, radius):
         from shb_autoplaner.detailfinder.kontakte import QuaderStrahl
@@ -67,22 +51,33 @@ class FakeCadwork:
                                                       radius, ids)
         return Treffer({eid: [Punkt(*p) for p in pts] for eid, pts in roh.items()})
 
-    def __enter__(self):
-        self.alt = {k: sys.modules.get(k) for k in self.module}
-        sys.modules.update(self.module)
-        return self
-
-    def __exit__(self, *exc):
-        for k, v in self.alt.items():
-            if v is None:
-                sys.modules.pop(k, None)
-            else:
-                sys.modules[k] = v
-
 
 class TestAdapter(unittest.TestCase):
     def setUp(self):
         self.vorlage = haus()
+
+    def test_ohne_import_cadwork_kommt_der_fehler_aus_cadwork_2026(self):
+        with FakeCadwork(self.vorlage) as fake:
+            with self.assertRaisesRegex(TypeError, "Unregistered type"):
+                fake.gc.get_element_vertices(11)
+            cad.lese_quader([11])  # der Adapter lädt cadwork vorher
+            self.assertTrue(fake.cadwork_geladen)
+
+    def test_element_ids_nach_filter(self):
+        with FakeCadwork(self.vorlage) as fake:
+            fake.aktiv = {11, 12}
+            fake.ec.get_visible_identifiable_element_ids = lambda: [11, 12, 13]
+            self.assertEqual(cw.element_ids(cw.NUR_AKTIVE), [11, 12])
+            self.assertEqual(cw.element_ids(cw.NUR_SICHTBARE), [11, 12, 13])
+            self.assertEqual(len(cw.element_ids(cw.ALLE)), 9)
+
+    def test_dokument(self):
+        with FakeCadwork(self.vorlage) as fake:
+            fake.uc.get_project_number = lambda: "26.0095"
+            fake.uc.get_project_name = lambda: "Neubau MFH"
+            fake.uc.get_3d_file_path = lambda: "W:/Projekte/26.0095/Plan/26.0095 APL.3d"
+            self.assertEqual(cw.dokument(), {"nummer": "26.0095", "name": "Neubau MFH",
+                                             "pfad": os.path.normpath("W:/Projekte/26.0095/Plan/26.0095 APL.3d")})
 
     def test_lese_quader_bta_aus_901_sonst_13(self):
         with FakeCadwork(self.vorlage) as fake:
@@ -113,16 +108,8 @@ class TestAdapter(unittest.TestCase):
 
     def test_zeige(self):
         with FakeCadwork(self.vorlage) as fake:
-            cad.zeige([11, 30])
+            cw.zeige([11, 30])
         self.assertEqual(fake.aktiv, {11, 30})
-
-
-@unittest.skipUnless(HAT_TK, "tkinter fehlt")
-class TestFensterImport(unittest.TestCase):
-    def test_import(self):
-        from shb_autoplaner.detailfinder import fenster
-
-        self.assertTrue(callable(fenster.zeige_detailfinder))
 
 
 if __name__ == "__main__":

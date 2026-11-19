@@ -179,18 +179,59 @@ def _form(kontakt: Kontakt, eu: Vektor, ev: Vektor, du: float, dv: float, dicke_
     kontakt.art = "linie" if kontakt.breite <= dicke_max + 2 * tol.modell_mm else "flaeche"
 
 
+# (erledigt, gesamt) -> False bricht ab
+Fortschritt = Callable[[int, int], bool]
+
+
+class Abgebrochen(Exception):
+    """Die Suche wurde über den Fortschritt abgebrochen."""
+
+
+def kandidatenpaare(quader: list[Quader], zuschlag: float) -> list[tuple[Quader, Quader]]:
+    """Paare, deren um den Zuschlag vergrösserte Bounding-Boxen sich überlappen (Sweep entlang x).
+
+    Statt alle n² Paare zu prüfen, werden die Boxen nach x sortiert; jedes Element wird nur mit
+    denen verglichen, die in x noch offen sind. Bei tausenden Elementen ist das der Unterschied
+    zwischen Sekunden und Stunden.
+    """
+    boxen = []
+    for q in quader:
+        lo, hi = q.huelle(zuschlag)
+        boxen.append((lo, hi, q))
+    boxen.sort(key=lambda b: b[0][0])
+    paare = []
+    offen: list[tuple[Vektor, Vektor, Quader]] = []
+    for box in boxen:
+        lo, hi, q = box
+        offen = [o for o in offen if o[1][0] >= lo[0]]
+        for olo, ohi, oq in offen:
+            if all(olo[i] <= hi[i] and lo[i] <= ohi[i] for i in (1, 2)):
+                paare.append((oq, q))
+        offen.append(box)
+    # Reihenfolge wie bisher (nach Eingabe), damit Ergebnisse stabil bleiben
+    rang = {q.element_id: i for i, q in enumerate(quader)}
+    paare = [(a, b) if rang[a.element_id] < rang[b.element_id] else (b, a) for a, b in paare]
+    paare.sort(key=lambda p: (rang[p[0].element_id], rang[p[1].element_id]))
+    return paare
+
+
 def finde_kontakte(quader: list[Quader], strahl: Strahlwerfer | None = None,
-                   tol: Toleranzen = TOLERANZEN) -> list[Kontakt]:
+                   tol: Toleranzen = TOLERANZEN, fortschritt: Fortschritt | None = None) -> list[Kontakt]:
     """Alle Kontakte zwischen den Quadern, je Paar und Seitenfläche einer."""
     strahl = strahl or QuaderStrahl(quader)
     kontakte = []
-    for i, a in enumerate(quader):
-        for b in quader[i + 1:]:
-            if not huellen_ueberlappen(a, b, tol.modell_mm):
-                continue
-            gefunden = _kontaktpunkte(a, b, strahl, tol)
-            if not gefunden:
-                # B kann mit einer Fläche an A stossen, die A nur an einer Kante berührt
-                gefunden = _kontaktpunkte(b, a, strahl, tol)
-            kontakte.extend(gefunden)
+    # Zuschlag doppelt: die Boxen beider Elemente sind vergrössert
+    paare = kandidatenpaare(quader, tol.modell_mm / 2)
+    for n, (a, b) in enumerate(paare):
+        if fortschritt and fortschritt(n, len(paare)) is False:
+            raise Abgebrochen()
+        if not huellen_ueberlappen(a, b, tol.modell_mm):
+            continue
+        gefunden = _kontaktpunkte(a, b, strahl, tol)
+        if not gefunden:
+            # B kann mit einer Fläche an A stossen, die A nur an einer Kante berührt
+            gefunden = _kontaktpunkte(b, a, strahl, tol)
+        kontakte.extend(gefunden)
+    if fortschritt:
+        fortschritt(len(paare), len(paare))
     return kontakte

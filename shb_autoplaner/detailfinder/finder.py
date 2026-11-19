@@ -15,7 +15,7 @@ from shb_autoplaner.detailfinder.details import (
     typisiere,
 )
 from shb_autoplaner.detailfinder.geometrie import Quader, Vektor
-from shb_autoplaner.detailfinder.kontakte import Kontakt, Strahlwerfer, finde_kontakte
+from shb_autoplaner.detailfinder.kontakte import Fortschritt, Kontakt, Strahlwerfer, finde_kontakte
 
 FORMAT = "shb-autoplaner-details"
 VERSION = 1
@@ -96,9 +96,9 @@ class Ergebnis:
 
 
 def finde_details(quader: list[Quader], strahl: Strahlwerfer | None = None,
-                  tol: Toleranzen = TOLERANZEN) -> Ergebnis:
+                  tol: Toleranzen = TOLERANZEN, fortschritt: Fortschritt | None = None) -> Ergebnis:
     nach_id = {q.element_id: q for q in quader}
-    kontakte = finde_kontakte(quader, strahl, tol)
+    kontakte = finde_kontakte(quader, strahl, tol, fortschritt)
     linien = bilde_liniendetails(kontakte, nach_id, tol)
     punkte = bilde_punktdetails(linien, nach_id, tol)
     ergebnis = Ergebnis(nach_id, kontakte, linien, punkte)

@@ -21,7 +21,20 @@ class MlcBericht:
     gesetzt: int = 0
     keine_huelle: list[int] = field(default_factory=list)  # Elemente ohne Wand/Decke/Dach-Typ
     sets: dict[str, str] = field(default_factory=dict)  # Cadwork-Typ -> Name des MLC
+    umgestellt: int = 0  # Hüllen, deren Cadwork-Typ (Rahmenbau/Massiv) angepasst wurde
+    nicht_uebernommen: list[int] = field(default_factory=list)  # Cadwork hat den MLC nicht angenommen
     hinweise: list[str] = field(default_factory=list)
+
+
+# Cadwork nimmt einen MLC nur an, wenn die Hülle denselben Typ hat (Rahmenbauwand, Massivdecke …).
+HUELLEN_TYP = {
+    "framedWall": ("is_framed_wall", "set_framed_wall"),
+    "solidWall": ("is_solid_wall", "set_solid_wall"),
+    "framedFloor": ("is_framed_floor", "set_framed_floor"),
+    "solidFloor": ("is_solid_floor", "set_solid_floor"),
+    "framedRoof": ("is_framed_roof", "set_framed_roof"),
+    "solidRoof": ("is_solid_roof", "set_solid_roof"),
+}
 
 
 def _material_id(c, name: str) -> int:
@@ -64,6 +77,38 @@ def finde_oder_erstelle(c, name: str, typ: str, schichten: list[MlcSchicht], ber
     return set_id, kandidat
 
 
+def _passe_huellentyp_an(c, eid: int, typ: str) -> bool:
+    """Stellt die Hülle auf den Typ des MLC um (z.B. Wand -> Rahmenbauwand); True wenn umgestellt."""
+    pruefen, setzen = HUELLEN_TYP.get(typ, (None, None))
+    if not pruefen or not hasattr(c.ac, setzen):
+        return False
+    try:
+        if getattr(c.ac, pruefen)(eid):
+            return False
+    except Exception:
+        pass
+    getattr(c.ac, setzen)([eid])
+    return True
+
+
+def _set_an_element(c, eid: int):
+    try:
+        return c.mlc.get_element_multi_layer_set(eid)
+    except Exception:
+        return None
+
+
+def _neu_zeichnen(c) -> None:
+    for name in ("refresh", "update"):
+        funktion = getattr(c.vc, name, None)
+        if funktion:
+            try:
+                funktion()
+            except Exception:
+                pass
+            return
+
+
 def setze_mlc(arten: dict[int, str], aufbau: Bauteilaufbau) -> MlcBericht:
     """Setzt den MLC des BTA an alle Hüllen; arten = Element-ID -> "wand" / "decke" / "dach" / ""."""
     c = api()
@@ -80,6 +125,16 @@ def setze_mlc(arten: dict[int, str], aufbau: Bauteilaufbau) -> MlcBericht:
             continue
         if typ not in sets:
             sets[typ], bericht.sets[typ] = finde_oder_erstelle(c, mlc_name(aufbau), typ, schichten, bericht)
+        if _passe_huellentyp_an(c, eid, typ):
+            bericht.umgestellt += 1
         c.mlc.set_element_multi_layer_set(eid, sets[typ])
+        gelesen = _set_an_element(c, eid)
+        if gelesen is not None and int(gelesen) != int(sets[typ]):
+            bericht.nicht_uebernommen.append(eid)
+            continue
         bericht.gesetzt += 1
+    if bericht.nicht_uebernommen:
+        bericht.hinweise.append(f"Cadwork hat den MLC an {len(bericht.nicht_uebernommen)} Hülle(n) nicht "
+                                "übernommen (Hüllentyp prüfen).")
+    _neu_zeichnen(c)
     return bericht

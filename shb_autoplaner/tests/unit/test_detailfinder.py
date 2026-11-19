@@ -1,3 +1,4 @@
+import math
 import json
 import tempfile
 import unittest
@@ -45,6 +46,27 @@ class TestGeometrie(unittest.TestCase):
         self.assertEqual(tuple(round(m) for m in q.masse), (10000, 2800, 300))
         self.assertAlmostEqual(q.dicke, 300)
         self.assertEqual(tuple(round(c) for c in q.mitte()), (5000, 150, 1400))
+
+    def test_achsen_aus_eckpunkten_bei_nullvektor(self):
+        # Hüllen liefern in Cadwork teils get_zl = (0, 0, 0): Dicke muss aus den Eckpunkten kommen
+        q = kiste(1, (0, 0, 0), (5000, 300, 2800), (0, 0, 0), (0, 0, 0))
+        self.assertAlmostEqual(q.dicke, 300)
+        self.assertAlmostEqual(abs(q.normale[1]), 1.0)
+        self.assertAlmostEqual(sorted(q.masse)[2], 5000)
+
+    def test_nur_zl_fehlt(self):
+        q = kiste(1, (0, 0, 0), (5000, 300, 2800), X, (0, 0, 0))
+        self.assertEqual(q.achsen[0], X)
+        self.assertAlmostEqual(q.dicke, 300)
+
+    def test_gedrehte_platte_ohne_achsen(self):
+        neigung = math.radians(30)
+        ecken = [(x, s * math.cos(neigung) - d * math.sin(neigung), s * math.sin(neigung) + d * math.cos(neigung))
+                 for x in (0.0, 4000.0) for s in (0.0, 3000.0) for d in (0.0, 240.0)]
+        q = Quader.aus_eckpunkten(1, ecken, None, None)
+        self.assertAlmostEqual(q.dicke, 240, places=3)
+        self.assertAlmostEqual(winkel_grad(q.normale, Z), 30, places=3)
+        self.assertAlmostEqual(q.masse[0] * q.masse[1], 4000 * 3000, places=0)
 
     def test_strahl(self):
         q = kiste(1, (0, 0, 0), (100, 100, 100), X, Z)

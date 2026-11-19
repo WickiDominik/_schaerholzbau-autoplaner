@@ -232,6 +232,8 @@ class SchrittZuordnen(Schritt):
             if bericht.gesetzt:
                 namen = ", ".join(sorted(set(bericht.sets.values())))
                 text += f" MLC \"{namen}\" an {bericht.gesetzt} Hülle{'n' if bericht.gesetzt != 1 else ''} gesetzt."
+                if bericht.umgestellt:
+                    text += f" {bericht.umgestellt} davon auf den Hüllentyp des MLC umgestellt."
             if bericht.keine_huelle:
                 text += (f" {len(bericht.keine_huelle)} Element(e) sind keine Cadwork-Hülle (Wand, Decke, Dach) "
                          "und haben keinen MLC erhalten.")

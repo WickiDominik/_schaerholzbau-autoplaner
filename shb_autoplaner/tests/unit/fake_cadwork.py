@@ -110,6 +110,16 @@ class FakeMlc:
         m.set_layer_material = lambda i, n, v: self._setze(i, n, 2, v)
         m.set_layer_thickness = lambda i, n, v: self._setze(i, n, 3, v)
         m.set_element_multi_layer_set = lambda eid, i: self.an_element.__setitem__(eid, i)
+        m.get_element_multi_layer_set = lambda eid: self.an_element.get(eid, 0)
+        self.huellentyp: dict[int, str] = {}
+        for typ, (pruefen, setzen) in {
+            "framedWall": ("is_framed_wall", "set_framed_wall"), "solidWall": ("is_solid_wall", "set_solid_wall"),
+            "framedFloor": ("is_framed_floor", "set_framed_floor"),
+            "solidFloor": ("is_solid_floor", "set_solid_floor"),
+            "framedRoof": ("is_framed_roof", "set_framed_roof"), "solidRoof": ("is_solid_roof", "set_solid_roof"),
+        }.items():
+            setattr(fake.ac, pruefen, lambda eid, t=typ: self.huellentyp.get(eid) == t)
+            setattr(fake.ac, setzen, lambda ids, t=typ: self.huellentyp.update({i: t for i in ids}))
         mc.get_material_id = lambda name: self.materialien.get(name, 0)
         mc.create_material = self._material
 

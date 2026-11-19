@@ -12,6 +12,14 @@ def _vektor(p) -> Vektor:
     return (float(p.x), float(p.y), float(p.z))
 
 
+def _achse(funktion, eid: int) -> Vektor | None:
+    """Elementachse oder None; Hüllen liefern teils einen Nullvektor, dann zählen die Eckpunkte."""
+    try:
+        return _vektor(funktion(eid))
+    except Exception:
+        return None
+
+
 def lese_quader(element_ids: list[int]) -> list[Quader]:
     """Eckpunkte und Achsen je Element; BTA aus Attribut 901 (Matcher), sonst 13 (BTA-Plugin)."""
 
@@ -24,7 +32,7 @@ def lese_quader(element_ids: list[int]) -> list[Quader]:
             continue
         bta = ac.get_user_attribute(eid, attr.BTA_CODE.nummer).strip() or \
             ac.get_user_attribute(eid, attr.BTA_PLUGIN_NAME.nummer).strip()
-        quader.append(Quader.aus_eckpunkten(eid, ecken, _vektor(gc.get_xl(eid)), _vektor(gc.get_zl(eid)),
+        quader.append(Quader.aus_eckpunkten(eid, ecken, _achse(gc.get_xl, eid), _achse(gc.get_zl, eid),
                                             name=ac.get_name(eid), bta=bta))
     return quader
 

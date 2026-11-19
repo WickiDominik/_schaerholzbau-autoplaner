@@ -59,6 +59,90 @@ def mittel(punkte: list[Vektor]) -> Vektor:
     return (sum(p[0] for p in punkte) / n, sum(p[1] for p in punkte) / n, sum(p[2] for p in punkte) / n)
 
 
+EPS = 1e-9
+
+
+def _richtung(v: Vektor | None) -> Vektor | None:
+    if v is None:
+        return None
+    l = laenge(v)
+    return mal(v, 1.0 / l) if l > EPS else None
+
+
+def _senkrecht(v: Vektor, n: Vektor) -> Vektor | None:
+    """Anteil von v senkrecht zu n als Einheitsvektor, None wenn (fast) parallel."""
+    r = minus(v, mal(n, punkt(v, n)))
+    return mal(r, 1.0 / laenge(r)) if laenge(r) > 1e-6 * max(laenge(v), EPS) else None
+
+
+def _ausdehnung(punkte: list[Vektor], n: Vektor) -> float:
+    werte = [punkt(p, n) for p in punkte]
+    return max(werte) - min(werte)
+
+
+def _verschiedene(punkte: list[Vektor], hoechstens: int = 32) -> list[Vektor]:
+    eindeutig = list(dict.fromkeys((round(p[0], 3), round(p[1], 3), round(p[2], 3)) for p in punkte))
+    if len(eindeutig) > hoechstens:
+        schritt = len(eindeutig) / hoechstens
+        eindeutig = [eindeutig[int(i * schritt)] for i in range(hoechstens)]
+    return eindeutig
+
+
+def _dickenrichtung(punkte: list[Vektor]) -> Vektor | None:
+    """Normale mit der kleinsten Ausdehnung der Punktwolke (Kandidaten: Normalen aus Punkt-Dreiecken)."""
+    beste, kleinste = None, math.inf
+    n = len(punkte)
+    for i in range(n):
+        for j in range(i + 1, n):
+            a = minus(punkte[j], punkte[i])
+            for k in range(j + 1, n):
+                normale = _richtung(kreuz(a, minus(punkte[k], punkte[i])))
+                if normale is None:
+                    continue
+                d = _ausdehnung(punkte, normale)
+                if d < kleinste - 1e-6:
+                    beste, kleinste = normale, d
+    return beste
+
+
+def _laengsrichtung(punkte: list[Vektor], z: Vektor) -> Vektor | None:
+    """Kantenrichtung in der Ebene senkrecht zu z mit dem kleinsten umschliessenden Rechteck."""
+    beste, kleinste = None, math.inf
+    n = len(punkte)
+    for i in range(n):
+        for j in range(i + 1, n):
+            x = _senkrecht(minus(punkte[j], punkte[i]), z)
+            if x is None:
+                continue
+            y = kreuz(z, x)
+            flaeche = _ausdehnung(punkte, x) * _ausdehnung(punkte, y)
+            if flaeche < kleinste - 1e-6:
+                beste, kleinste = x, flaeche
+    return beste
+
+
+def elementachsen(eckpunkte: list[Vektor], xl: Vektor | None = None,
+                  zl: Vektor | None = None) -> tuple[Vektor, Vektor, Vektor]:
+    """Rechtshändige Achsen (x, y, z); fehlende oder unbrauchbare Cadwork-Achsen aus den Eckpunkten."""
+    x, z = _richtung(xl), _richtung(zl)
+    if x is not None and z is not None:
+        z = _senkrecht(z, x)
+    if z is None:
+        punkte = _verschiedene(eckpunkte)
+        z = _dickenrichtung(punkte) if len(punkte) >= 3 else None
+        if z is None:
+            z = (0.0, 0.0, 1.0)
+        if x is not None:
+            x = _senkrecht(x, z)
+    if x is None:
+        punkte = _verschiedene(eckpunkte)
+        x = _laengsrichtung(punkte, z) if len(punkte) >= 2 else None
+        if x is None:
+            x = _senkrecht((1.0, 0.0, 0.0), z) or _senkrecht((0.0, 1.0, 0.0), z)
+    y = einheit(kreuz(z, x))
+    return x, y, z
+
+
 @dataclass
 class Quader:
     element_id: int
@@ -71,12 +155,15 @@ class Quader:
     extra: dict = field(default_factory=dict)
 
     @classmethod
-    def aus_eckpunkten(cls, element_id: int, eckpunkte: list[Vektor], xl: Vektor, zl: Vektor, **kw) -> Quader:
-        """Umhüllender Quader der Eckpunkte in den Elementachsen (so liefert Cadwork die Geometrie)."""
-        x = einheit(xl)
-        z = einheit(zl)
-        y = einheit(kreuz(z, x))
-        achsen = (x, y, z)
+    def aus_eckpunkten(cls, element_id: int, eckpunkte: list[Vektor], xl: Vektor | None, zl: Vektor | None,
+                       **kw) -> Quader:
+        """Umhüllender Quader der Eckpunkte in den Elementachsen (so liefert Cadwork die Geometrie).
+
+        Liefert Cadwork keine brauchbaren Achsen (Nullvektor, z.B. bei Hüllen), werden sie aus den
+        Eckpunkten bestimmt: zl in Richtung der kleinsten Ausdehnung (Dicke), xl entlang einer Kante.
+        """
+        achsen = elementachsen(eckpunkte, xl, zl)
+        x, y, z = achsen
         lokal = [tuple(punkt(p, a) for a in achsen) for p in eckpunkte]
         mins = [min(p[i] for p in lokal) for i in range(3)]
         maxs = [max(p[i] for p in lokal) for i in range(3)]

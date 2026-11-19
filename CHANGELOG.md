@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.2.0 – 2026-11-19
+
+- Fehler behoben: Zuweisen mit MLC brach ab mit "type object 'cadwork.multi_layer' has no attribute 'framedWall'". Cadwork 2026 nennt die Typen framed_wall, solid_floor usw. (die Doku schreibt framedWall). Der Autoplaner findet jetzt beide Schreibweisen.
+
 ## 0.5.1.0 – 2026-11-19
 
 - Fehler behoben: "Details suchen" brach mit "Nullvektor hat keine Richtung" ab, wenn Cadwork für eine Hülle keine Elementachse liefert. Die Achsen werden dann aus den Eckpunkten bestimmt (Dicke = kleinste Ausdehnung).

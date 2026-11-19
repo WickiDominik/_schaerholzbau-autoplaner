@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.abc
 import importlib.util
+import re
 import sys
 import types
 
@@ -97,7 +98,9 @@ class FakeMlc:
         self.materialien: dict[str, int] = {"LAM": 1}
         self.an_element: dict[int, int] = {}
         self.vorgabeschichten = vorgabeschichten
-        fake.cw.multi_layer_cover_type = types.SimpleNamespace(**{n: i for i, n in enumerate(self.COVER_TYPES)})
+        # Wie Cadwork 2026: Enum-Namen in snake_case (framed_wall), nicht wie in der Doku (framedWall)
+        fake.cw.multi_layer_cover_type = types.SimpleNamespace(
+            **{re.sub(r"(?<!^)([A-Z])", r"_\1", n).lower(): i for i, n in enumerate(self.COVER_TYPES)})
         fake.cw.multi_layer_type = types.SimpleNamespace(**{n: i for i, n in enumerate(self.LAYER_TYPES)})
         m, mc = fake.mlc, fake.mc
         m.get_multi_layer_sets_for_cover_type = lambda t: [i for i, s in self.sets.items() if s["typ"] == t]

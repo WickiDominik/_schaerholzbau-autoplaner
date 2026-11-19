@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.5.0.0 – 2026-11-19
+
+- Schritt 2 neu: eine Zeile pro BTA; BTA wählen, Hüllen in Cadwork aktivieren, "Aktive Hüllen → BTA". Schreibt sofort ins Modell, mit Rückfrage, wenn Lage oder Dicke nicht passen. Anzeige der aktiven Elemente, Zahl der Hüllen je BTA, Zugewiesene zeigen, Zuweisung entfernen.
+- MLC-Schichtaufbau an der Hülle: aus den Ebenen des BTA-Excels wird ein Cadwork-Mehrschichtaufbau (Name = BTA) gebildet oder nachgeführt und an Wand-, Decken- und Dachhüllen gesetzt; Vorschau im Fenster.
+- Die automatische Zuordnung bleibt als "Automatisch vorschlagen …" mit Übernahme der sicheren Treffer.
+
 ## 0.4.0.0 – 2026-11-17
 
 - Fehler behoben: "TypeError: Unregistered type : point_3d" beim Detailfinder in Cadwork 2026. Alle Cadwork-Aufrufe laufen jetzt über `common/cadwork.py`, das vorher `cadwork` lädt.

@@ -29,11 +29,14 @@ def api() -> SimpleNamespace:
     import attribute_controller
     import element_controller
     import geometry_controller
+    import material_controller
+    import multi_layer_cover_controller
     import utility_controller
     import visualization_controller
 
     return SimpleNamespace(cw=cadwork, ac=attribute_controller, ec=element_controller, gc=geometry_controller,
-                           uc=utility_controller, vc=visualization_controller)
+                           mc=material_controller, mlc=multi_layer_cover_controller, uc=utility_controller,
+                           vc=visualization_controller)
 
 
 def element_ids(auswahl: str = NUR_AKTIVE) -> list[int]:

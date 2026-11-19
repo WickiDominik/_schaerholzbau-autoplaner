@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PluginInfo>
-  <Version>0.4.0.0</Version>
-  <Date>2026-11-17</Date>
+  <Version>0.5.0.0</Version>
+  <Date>2026-11-19</Date>
   <Author>schaerholzbau AG</Author>
   <Name>
     <Text language="German">schaerholzbau Autoplaner</Text>

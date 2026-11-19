@@ -1,3 +1,4 @@
+import types
 import unittest
 
 from shb_autoplaner.bta.model import Bauteilaufbau, Schicht
@@ -52,6 +53,15 @@ class TestLogik(unittest.TestCase):
 
 
 class TestCadwork(unittest.TestCase):
+    def test_enum_namen_snake_und_camel_case(self):
+        snake = types.SimpleNamespace(framed_wall=0, solid_floor=6)
+        camel = types.SimpleNamespace(framedWall=0, solidFloor=6)
+        for enum in (snake, camel):
+            self.assertEqual(mlc_cad.enum_wert(enum, "framedWall"), 0)
+            self.assertEqual(mlc_cad.enum_wert(enum, "solidFloor"), 6)
+        with self.assertRaisesRegex(AttributeError, "framed_wall"):
+            mlc_cad.enum_wert(snake, "logWall")
+
     def test_anlegen_setzen_und_nachfuehren(self):
         fake = FakeCadworkBasis()
         mlc = FakeMlc(fake, vorgabeschichten=1)

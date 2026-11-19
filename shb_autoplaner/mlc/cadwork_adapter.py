@@ -9,6 +9,7 @@ Fehlende Materialien legt der Adapter mit dem Namen aus dem BTA-Excel an.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from shb_autoplaner.bta.model import Bauteilaufbau
@@ -37,6 +38,35 @@ HUELLEN_TYP = {
 }
 
 
+def _snake(name: str) -> str:
+    return re.sub(r"(?<!^)([A-Z])", r"_\1", name).lower()
+
+
+def enum_wert(enum, name: str):
+    """Enum-Wert unter dem internen Namen ("framedWall") oder Cadworks snake_case ("framed_wall").
+
+    Die cwapi3d-Doku schreibt camelCase, Cadwork 2026 heisst framed_wall; beides wird gefunden.
+    """
+    for kandidat in (name, _snake(name), name.lower(), name.upper(), _snake(name).upper()):
+        if hasattr(enum, kandidat):
+            return getattr(enum, kandidat)
+    vorhanden = [n for n in dir(enum) if not n.startswith("_")]
+    raise AttributeError(f"Cadwork kennt den Typ '{name}' nicht (vorhanden: {', '.join(vorhanden)})")
+
+
+def _schichttyp(c, name: str):
+    return enum_wert(c.cw.multi_layer_type, name)
+
+
+def _mit_typ(funktion, *argumente):
+    """Ruft eine MLC-Funktion mit dem Enum auf; will Cadwork eine Zahl, mit dessen Wert."""
+    try:
+        return funktion(*argumente)
+    except TypeError:
+        umgewandelt = [int(a.value) if hasattr(a, "value") else a for a in argumente]
+        return funktion(*umgewandelt)
+
+
 def _material_id(c, name: str) -> int:
     mid = c.mc.get_material_id(name)
     if not mid or int(mid) < 0:
@@ -45,15 +75,16 @@ def _material_id(c, name: str) -> int:
 
 
 def _schreibe_schicht(c, set_id, index: int, schicht: MlcSchicht) -> None:
-    c.mlc.set_layer_type(set_id, index, getattr(c.cw.multi_layer_type, schicht.typ))
+    _mit_typ(c.mlc.set_layer_type, set_id, index, _schichttyp(c, schicht.typ))
     c.mlc.set_layer_name(set_id, index, schicht.name)
     c.mlc.set_layer_material(set_id, index, _material_id(c, schicht.material))
     c.mlc.set_layer_thickness(set_id, index, float(schicht.dicke_mm))
 
 
 def finde_oder_erstelle(c, name: str, typ: str, schichten: list[MlcSchicht], bericht: MlcBericht):
-    cover_type = getattr(c.cw.multi_layer_cover_type, typ)
-    vorhanden = {c.mlc.get_multi_layer_set_name(s): s for s in c.mlc.get_multi_layer_sets_for_cover_type(cover_type)}
+    cover_type = enum_wert(c.cw.multi_layer_cover_type, typ)
+    sets = _mit_typ(c.mlc.get_multi_layer_sets_for_cover_type, cover_type)
+    vorhanden = {c.mlc.get_multi_layer_set_name(s): s for s in sets}
     kandidat, n = name, 1
     while kandidat in vorhanden:
         set_id = vorhanden[kandidat]
@@ -63,14 +94,14 @@ def finde_oder_erstelle(c, name: str, typ: str, schichten: list[MlcSchicht], ber
             return set_id, kandidat
         n += 1
         kandidat = f"{name} ({n})"
-    set_id = c.mlc.create_multi_layer_by_cover_type(kandidat, cover_type)
+    set_id = _mit_typ(c.mlc.create_multi_layer_by_cover_type, kandidat, cover_type)
     vorgabe = c.mlc.get_layer_count(set_id)
     for i, s in enumerate(schichten):
         if i < vorgabe:
             _schreibe_schicht(c, set_id, i, s)
         else:
-            c.mlc.add_layer(set_id, getattr(c.cw.multi_layer_type, s.typ), s.name, _material_id(c, s.material),
-                            float(s.dicke_mm))
+            _mit_typ(c.mlc.add_layer, set_id, _schichttyp(c, s.typ), s.name, _material_id(c, s.material),
+                     float(s.dicke_mm))
     if vorgabe > len(schichten):
         bericht.hinweise.append(f"MLC '{kandidat}': Cadwork hat {vorgabe - len(schichten)} Vorgabeschicht(en) "
                                 "angelegt, die von Hand zu löschen sind.")

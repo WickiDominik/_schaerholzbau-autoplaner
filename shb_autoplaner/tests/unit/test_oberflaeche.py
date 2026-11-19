@@ -12,6 +12,7 @@ from unittest import mock
 
 from shb_autoplaner.bta.suche import finde_bta_excel, startordner
 from shb_autoplaner.tests.unit.test_detailfinder import haus
+from shb_autoplaner.tests.unit.fake_cadwork import FakeElementTyp, FakeMlc
 from shb_autoplaner.tests.unit.test_detailfinder_cadwork import FakeCadwork
 
 try:
@@ -65,6 +66,9 @@ class TestHauptfenster(unittest.TestCase):
         f.uc.get_project_name = lambda: "Test"
         f.uc.get_3d_file_path = lambda: str(projekt / "Plan" / "26.0095.3d")
         f.uc.get_3d_hwnd = lambda: 0
+        f.ec.get_visible_identifiable_element_ids = lambda: list(f.quader)
+        f.ac.get_element_type = lambda eid: FakeElementTyp("decke" if eid == 30 else "wand")
+        self.mlc = FakeMlc(f)
         f.__enter__()
 
     def tearDown(self):
@@ -72,10 +76,19 @@ class TestHauptfenster(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_ablauf(self):
-        from shb_autoplaner.tests.unit.test_matcher import KATALOG
+        from shb_autoplaner.bta.model import Bauteilaufbau, BtaKatalog
+        from shb_autoplaner.tests.unit.test_mlc import s as schicht
         from shb_autoplaner.ui import hauptfenster
 
-        with mock.patch("shb_autoplaner.ui.schritt_bta.lese_excel", return_value=KATALOG), \
+        katalog = BtaKatalog(aufbauten=[
+            Bauteilaufbau("1", "AW 1", "", "aussenwand", 300, [
+                schicht(1, 1, "Weichfaserplatte", 60, "beplankung", 60, "HFP"),
+                schicht(2, 2, "Dämmung", 240, "daemmung", 240, "ZLF"),
+                schicht(3, 2, "Konstruktionsholz", 240, "tragend", 0, "LAM", haupt=False)], neigung_grad=90),
+            Bauteilaufbau("2", "DE 1", "", "decke", 300, [schicht(1, 1, "Brettsperrholz", 300, "tragend", 300,
+                                                                    "BSP")], neigung_grad=0),
+        ])
+        with mock.patch("shb_autoplaner.ui.schritt_bta.lese_excel", return_value=katalog), \
                 mock.patch.object(hauptfenster, "frage", return_value=True):
             f = hauptfenster.Hauptfenster()
             try:
@@ -86,10 +99,35 @@ class TestHauptfenster(unittest.TestCase):
                 self.assertTrue(bta.fertig())
                 f.naechster()
                 self.assertEqual(f.aktuell, 1)
-                zuordnen.zuordnen()
-                self.assertEqual(len(zuordnen.tv.get_children()), 9)
-                zuordnen.schreiben()
+                self.assertEqual(zuordnen.tv.get_children(), ("AW 1", "DE 1"))
+                self.assertEqual(len(zuordnen.tv_mlc.get_children()), 2)  # MLC-Vorschau von AW 1
+
+                # eine Zeile pro BTA: aktive Hüllen zuweisen
+                self.fake.aktiv = {11, 12}
+                zuordnen.tv.selection_set("AW 1")
+                f.root.update()
+                zuordnen.zuweisen()
+                self.assertEqual(self.fake.attribute[(11, 13)], "AW 1")
+                self.assertEqual(zuordnen.tv.set("AW 1", "huellen"), "2")
+                (set_id,) = self.mlc.sets
+                self.assertEqual(self.mlc.sets[set_id]["name"], "AW 1")
+                self.assertEqual(self.mlc.an_element, {11: set_id, 12: set_id})
                 self.assertTrue(zuordnen.fertig())
+
+                # Zuweisung entfernen
+                self.fake.aktiv = {12}
+                zuordnen.entfernen()
+                self.assertEqual(zuordnen.tv.set("AW 1", "huellen"), "1")
+
+                # automatisch vorschlagen und sichere übernehmen
+                self.fake.aktiv = set(self.fake.quader)
+                with mock.patch("shb_autoplaner.ui.schritt_zuordnen.VorschlagDialog") as dialog:
+                    zuordnen.vorschlagen()
+                elemente, vorschlaege = dialog.call_args.args[1:]
+                zuordnen.uebernehme_vorschlaege(elemente, [z for z in vorschlaege if z.bta])
+                self.assertEqual(zuordnen.tv.set("DE 1", "huellen"), "1")
+                self.assertEqual(self.fake.attribute[(30, 13)], "DE 1")
+
                 f.naechster()
                 details.suchen()
                 self.assertEqual(len(f.sitzung.ergebnis.linien), 12)

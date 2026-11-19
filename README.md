@@ -10,7 +10,7 @@ Plan und Entscheide: [Implementierungsplan Planungskette LignoAI](https://claude
 |---|---|---|
 | 0 | Plugin-Gerüst, Prüfung der Cadwork-API | umgesetzt |
 | 1 | BTA-Datenmodell `bta.json`, Leser für BTA-Excel und Bauteilkatalog-PDF | umgesetzt |
-| 2 | Matcher: BTA aus dem BTA-Excel den Hüllenelementen zuordnen (später per API aus Dokwood) | umgesetzt |
+| 2 | BTA den Hüllen zuweisen, MLC-Schichtaufbau setzen (BTA später per API aus Dokwood) | umgesetzt, MLC in Cadwork noch zu prüfen |
 | 3 | Detailfinder: Punkt- und Liniendetails finden | umgesetzt, an einem echten Hüllenmodell noch zu prüfen |
 | 4 | HSLU Detail Generator anbinden | offen |
 | 5 | LignoAI, Dokwood-Export | offen |
@@ -25,20 +25,22 @@ Der Autoplaner öffnet ein Fenster im Design des Toolcenters. Oben stehen Projek
 
 Der Autoplaner sucht im Ordner der .3d-Datei und im Projektordner darüber (3 Ebenen tief) nach Excel-Dateien mit "BTA" oder "Bauteil" im Namen und wählt das neueste. Das zuletzt geladene Excel merkt er sich je Projekt. Sonst "Durchsuchen …". Das Excel muss gespeichert und geschlossen sein (Vorlage aus dem [BTA-Plugin](https://github.com/WickiDominik/_bta-cadwork-plugin), Versionen "Übersicht", "Projektdaten", "Hauptseite"). Später kommen die Aufbauten per API direkt aus Dokwood.
 
-### 2 BTA zuordnen
+### 2 BTA zuweisen
 
 ![Schritt 2](docs/bilder/2_zuordnen.png)
 
-Element-Filter wählen (wie im Toolcenter: aktive, sichtbare oder alle Elemente; nur Hüllenvolumen) und "Zuordnen". Der Matcher vergleicht Lage (Wand, Decke, Dach), Neigung, Dicke (±2 mm) und Name bzw. Gruppe mit den BTA:
+Links steht eine Zeile pro BTA mit der Zahl der Hüllen, die ihn schon haben, rechts der MLC-Schichtaufbau, der aus dem gewählten BTA entsteht.
 
-- grün **sicher**: genau ein BTA passt, der Name ist eindeutig oder Attribut 13 war schon gesetzt
-- gelb **vorgeschlagen**: mehrere BTA passen; der beste steht vorne
-- rot **offen**: kein BTA passt
+1. BTA in der Liste wählen.
+2. In Cadwork die Hüllen dazu aktivieren. Unten steht laufend, wie viele Elemente aktiv sind.
+3. "Aktive Hüllen → BTA" drücken. Passen Lage oder Dicke nicht (±2 mm), fragt der Autoplaner nach.
 
-Rote und gelbe Zeilen stehen oben. Zeilen wählen (mehrere mit Ctrl/Shift), BTA wählen, "Setzen". Doppelklick oder "In Cadwork zeigen" aktiviert die Elemente im Modell. "Zuordnung schreiben" setzt:
+Das schreibt sofort ins Modell:
 
-- User-Attribut **13** = BTA-Name, nur bei "sicher". Das BTA-Plugin liest es in `fill_volume` und modelliert die Schichten ins Volumen.
-- **901** BTA, **902** Aussenseite (`+zl`/`-zl`), **903** Zuordnung (sicher, vorgeschlagen, offen).
+- User-Attribut **13** = BTA-Name (das BTA-Plugin liest es in `fill_volume`), **901** BTA, **902** Aussenseite (`+zl`/`-zl`), **903** "sicher"
+- den **MLC-Schichtaufbau** an der Hülle (abschaltbar). Der MLC heisst wie der BTA und hat eine Schicht pro Ebene des BTA-Excels (Dicke = Summe der wirksamen Dicken, Typ Tragwerk, Lattung, Platte, Luft oder Bekleidung, Material = CAD-Material). Wand, Decke und Dach bekommen je einen MLC vom passenden Cadwork-Typ (Rahmenbau oder massiv, wenn kein Holz-Tragwerk bzw. BSP/CLT). Gibt es den MLC schon mit gleich vielen Schichten, wird er nachgeführt, sonst kommt "AW EG (2)" dazu. Fehlende Materialien werden angelegt. Nur Cadwork-Hüllen (Wand, Decke, Dach) können einen MLC tragen.
+
+Doppelklick auf einen BTA oder "Zugewiesene zeigen" aktiviert seine Hüllen. "Zuweisung entfernen" löscht die Attribute der aktiven Elemente (der MLC bleibt). "Automatisch vorschlagen …" vergleicht die aktiven Hüllen mit den BTA (Lage, Neigung, Dicke, Name) und übernimmt auf Wunsch die sicheren Treffer.
 
 ### 3 Details finden
 
@@ -82,7 +84,8 @@ shb_autoplaner/
 |- common/config.py            Toleranzen (Dicke, Modell, Punkte)
 |- common/attributes.py        User-Attribute: 13 (BTA-Plugin), 901–911 (Autoplaner)
 |- bta/                        Datenmodell, Excel- und PDF-Leser, Schema, Kommandozeile
-|- matcher/                    Phase 2: logik.py, cadwork_adapter.py
+|- matcher/                    Phase 2: logik.py (Vorschläge, Passung), cadwork_adapter.py
+|- mlc/                        MLC-Schichtaufbau aus dem BTA: logik.py, cadwork_adapter.py
 |- ui/                         Hauptfenster mit den drei Schritten, Design aus dem Toolcenter (theme.py)
 |- vendor/pylightxl            Excel lesen (MIT, wie im BTA-Plugin)
 |- detailfinder/               Phase 3: geometrie, kontakte, details, finder, cadwork_adapter

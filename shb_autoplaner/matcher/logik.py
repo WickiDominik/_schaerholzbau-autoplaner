@@ -37,6 +37,7 @@ class HuellElement:
     name: str = ""
     bta_vorhanden: str = ""  # User-Attribut 13
     hinweise: tuple[str, ...] = ()  # weitere Texte für den Namensabgleich (Gruppe, Untergruppe ...)
+    art: str = ""  # Cadwork-Hülle: "wand", "decke", "dach"; leer = keine Hülle (z.B. Volumen)
 
 
 @dataclass
@@ -186,3 +187,28 @@ def _ordne_element(e: HuellElement, katalog: BtaKatalog, mitte: Vektor, tol: Tol
     z.kandidaten = [a.code for a in sorted(lage_ok, key=rang)]
     z.grund = z.grund or f"kein BTA ({el_lage}) mit Dicke {e.dicke_mm:g} mm"
     return z
+
+
+def passung(e: HuellElement, aufbau: Bauteilaufbau, tol: Toleranzen = TOLERANZEN) -> str:
+    """Leer, wenn Lage und Dicke zum BTA passen, sonst ein kurzer Grund (für die Rückfrage beim Zuweisen)."""
+    neig = round(neigung_grad(e.normale), 2)
+    el_lage = lage(neig, tol)
+    if not _passt_lage(aufbau, el_lage, neig, tol):
+        return f"Lage {el_lage} ({neig:.0f}°) statt {aufbau.kategorie}"
+    if aufbau.gesamtdicke_mm is not None and not _passt_dicke(aufbau, e.dicke_mm, tol):
+        return f"Dicke {e.dicke_mm:g} mm statt {aufbau.gesamtdicke_mm:g} mm"
+    return ""
+
+
+def weise_zu(elemente: list[HuellElement], aufbau: Bauteilaufbau | None, mitte: Vektor,
+             tol: Toleranzen = TOLERANZEN) -> list[Zuordnung]:
+    """Zuweisung durch den Werkplaner: alle Elemente bekommen diesen BTA (None = Zuweisung entfernen)."""
+    ergebnis = []
+    for e in elemente:
+        neig = round(neigung_grad(e.normale), 2)
+        z = Zuordnung(element_id=e.element_id, lage=lage(neig, tol), neigung_grad=neig, dicke_mm=e.dicke_mm)
+        setze_von_hand(z, e, aufbau, mitte)
+        if aufbau is None:
+            z.sicherheit = ""
+        ergebnis.append(z)
+    return ergebnis

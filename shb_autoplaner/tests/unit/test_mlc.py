@@ -68,6 +68,26 @@ class TestCadwork(unittest.TestCase):
         self.assertEqual(schichten[3][0], 1)  # structure
         self.assertIn("GKP", mlc.materialien)
         self.assertEqual(b2.hinweise, [])
+        # Hüllen auf Rahmenbauwand umgestellt, sonst nimmt Cadwork den MLC nicht an
+        self.assertEqual(mlc.huellentyp, {1: "framedWall", 2: "framedWall", 4: "framedWall"})
+        self.assertEqual((b1.umgestellt, b2.umgestellt), (2, 1))
+
+    def test_bereits_passender_huellentyp_bleibt(self):
+        fake = FakeCadworkBasis()
+        mlc = FakeMlc(fake)
+        mlc.huellentyp[1] = "framedWall"
+        with fake:
+            bericht = mlc_cad.setze_mlc({1: "wand"}, AW)
+        self.assertEqual((bericht.gesetzt, bericht.umgestellt), (1, 0))
+
+    def test_nicht_uebernommener_mlc_wird_gemeldet(self):
+        fake = FakeCadworkBasis()
+        FakeMlc(fake)
+        fake.mlc.set_element_multi_layer_set = lambda eid, i: None  # Cadwork ignoriert den Aufruf
+        with fake:
+            bericht = mlc_cad.setze_mlc({1: "wand"}, AW)
+        self.assertEqual((bericht.gesetzt, bericht.nicht_uebernommen), (0, [1]))
+        self.assertTrue(any("nicht" in h for h in bericht.hinweise))
 
     def test_anderer_aufbau_mit_gleichem_namen_gibt_neuen_mlc(self):
         fake = FakeCadworkBasis()

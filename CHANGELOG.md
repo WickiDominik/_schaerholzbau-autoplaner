@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.5.1.0 – 2026-11-19
+
+- Fehler behoben: "Details suchen" brach mit "Nullvektor hat keine Richtung" ab, wenn Cadwork für eine Hülle keine Elementachse liefert. Die Achsen werden dann aus den Eckpunkten bestimmt (Dicke = kleinste Ausdehnung).
+- MLC: Cadwork nimmt einen Mehrschichtaufbau nur an, wenn die Hülle denselben Typ hat. Die Hülle wird deshalb vor dem Setzen auf den Typ des MLC umgestellt (z.B. Wand → Rahmenbauwand, Decke → Massivdecke). Danach liest der Autoplaner den MLC zurück und meldet Hüllen, an denen er nicht angekommen ist; die Ansicht wird neu gezeichnet.
+
 ## 0.5.0.0 – 2026-11-19
 
 - Schritt 2 neu: eine Zeile pro BTA; BTA wählen, Hüllen in Cadwork aktivieren, "Aktive Hüllen → BTA". Schreibt sofort ins Modell, mit Rückfrage, wenn Lage oder Dicke nicht passen. Anzeige der aktiven Elemente, Zahl der Hüllen je BTA, Zugewiesene zeigen, Zuweisung entfernen.

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.5.3.0 – 2026-11-19
+
+- Details suchen viel schneller bei grossen Auswahlen: Paare werden über eine sortierte Bounding-Box-Suche gebildet statt jedes Element mit jedem zu vergleichen (5000 Elemente: unter 1 s statt Minuten).
+- Linien, Flächen (z.B. Gebäudeschnitte), Bemassungen, Texte, Achsen, Container, Hilfselemente und flache Elemente (Dicke unter 1 mm) werden nicht geprüft.
+- Neu "Nur Elemente mit BTA" (Standard an): bei "Alle Elemente" werden Stäbe und Platten ohne BTA übersprungen.
+- Fortschritt mit Restzeit in der Statuszeile; "Details suchen" wird während der Suche zu "Abbrechen".
+
 ## 0.5.2.0 – 2026-11-19
 
 - Fehler behoben: Zuweisen mit MLC brach ab mit "type object 'cadwork.multi_layer' has no attribute 'framedWall'". Cadwork 2026 nennt die Typen framed_wall, solid_floor usw. (die Doku schreibt framedWall). Der Autoplaner findet jetzt beide Schreibweisen.

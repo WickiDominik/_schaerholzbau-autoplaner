@@ -136,6 +136,38 @@ class TestKontakte(unittest.TestCase):
         self.assertTrue(all(ids == (1, 2) or ids == (2, 1) for _, ids in aufrufe))
 
 
+class TestPaare(unittest.TestCase):
+    def test_sweep_findet_dieselben_paare_wie_alle_paare(self):
+        import random
+
+        from shb_autoplaner.detailfinder.geometrie import huellen_ueberlappen
+        from shb_autoplaner.detailfinder.kontakte import kandidatenpaare
+
+        zufall = random.Random(7)
+        teile = haus()
+        for i in range(60):
+            lo = (zufall.uniform(-2000, 8000), zufall.uniform(-2000, 8000), zufall.uniform(0, 6000))
+            gross = (zufall.uniform(50, 3000), zufall.uniform(50, 3000), zufall.uniform(50, 3000))
+            teile.append(kiste(100 + i, lo, tuple(lo[k] + gross[k] for k in range(3)), X, Z))
+        erwartet = {(a.element_id, b.element_id) for i, a in enumerate(teile) for b in teile[i + 1:]
+                    if huellen_ueberlappen(a, b, 10)}
+        gefunden = {(a.element_id, b.element_id) for a, b in kandidatenpaare(teile, 5)}
+        self.assertTrue(erwartet <= gefunden)
+
+    def test_abbrechen(self):
+        from shb_autoplaner.detailfinder.kontakte import Abgebrochen
+
+        aufrufe = []
+
+        def fortschritt(erledigt, gesamt):
+            aufrufe.append((erledigt, gesamt))
+            return erledigt < 3
+
+        with self.assertRaises(Abgebrochen):
+            finde_details(haus(), fortschritt=fortschritt)
+        self.assertEqual(aufrufe[-1][0], 3)
+
+
 class TestHaus(unittest.TestCase):
     def setUp(self):
         self.erg = finde_details(haus())

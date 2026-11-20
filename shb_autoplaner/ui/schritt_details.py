@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
@@ -12,6 +13,7 @@ from shb_autoplaner.common import cadwork as cw
 from shb_autoplaner.common.config import TOLERANZEN
 from shb_autoplaner.detailfinder import cadwork_adapter as cad
 from shb_autoplaner.detailfinder.finder import finde_details
+from shb_autoplaner.detailfinder.kontakte import Abgebrochen
 from shb_autoplaner.ui.schritt_basis import Schritt
 from shb_autoplaner.ui.theme import FONT_BOLD, FONT_HINT, MUTED
 
@@ -43,8 +45,13 @@ class SchrittDetails(Schritt):
         ttk.Label(toleranz, text="mm").grid(row=0, column=2)
         ttk.Label(toleranz, text="gilt noch als Anschluss", font=FONT_HINT, foreground=MUTED).grid(
             row=1, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        ttk.Button(oben, text="Details suchen", style="Primary.TButton", command=self.suchen).grid(
-            row=0, column=2, sticky="se", padx=(8, 0))
+        self.nur_bta = tk.BooleanVar(master=fenster.root, value=self.sitzung.einstellungen.get("details_nur_bta", True))
+        ttk.Checkbutton(toleranz, text="Nur Elemente mit BTA", variable=self.nur_bta).grid(
+            row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        self.suchknopf = ttk.Button(oben, text="Details suchen", style="Primary.TButton", command=self.suchen)
+        self.suchknopf.grid(row=0, column=2, sticky="se", padx=(8, 0))
+        self._sucht = False
+        self._abbrechen = False
 
         rahmen = ttk.LabelFrame(self.rahmen, text="Detailtypen und Details", padding=8)
         rahmen.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
@@ -82,6 +89,10 @@ class SchrittDetails(Schritt):
 
     # ------------------------------------------------------------------ Aktionen
     def suchen(self) -> None:
+        if self._sucht:
+            self._abbrechen = True
+            self.fenster.setze_status("Breche ab …", "warning")
+            return
         tol_mm = self._toleranz()
         if tol_mm is None:
             self.fenster.setze_status("Modelltoleranz: bitte eine Zahl zwischen 1 und 500 mm.", "warning")
@@ -91,25 +102,74 @@ class SchrittDetails(Schritt):
             self.fenster.setze_status(f"Mindestens zwei Hüllenvolumen nötig ({self.filter_text()}).", "warning")
             return
         self.sitzung.einstellungen["toleranz_mm"] = tol_mm
-        self.fenster.beschaeftigt(f"Suche Details in {len(ids)} Elementen …")
+        self.sitzung.einstellungen["details_nur_bta"] = bool(self.nur_bta.get())
+        self._sucht, self._abbrechen = True, False
+        self.suchknopf.configure(text="Abbrechen", style="Danger.TButton")
+        self.fenster.beschaeftigt(f"Lese {len(ids)} Elemente …")
         try:
-            quader = cad.lese_quader(ids)
+            bericht = cad.Lesebericht()
+            quader = cad.lese_quader(ids, nur_mit_bta=bool(self.nur_bta.get()),
+                                     fortschritt=self._fortschritt("Lese Elemente"), bericht=bericht)
+            if len(quader) < 2:
+                self.fenster.fertig()
+                self.fenster.setze_status(self._lesetext(bericht, len(ids)) + " Zu wenige Hüllenvolumen für die Suche.",
+                                          "warning")
+                return
             strahl = cad.CadworkStrahl()
-            ergebnis = finde_details(quader, strahl, dataclasses.replace(TOLERANZEN, modell_mm=tol_mm))
+            ergebnis = finde_details(quader, strahl, dataclasses.replace(TOLERANZEN, modell_mm=tol_mm),
+                                     fortschritt=self._fortschritt("Prüfe Paare", strahl))
+        except Abgebrochen:
+            self.fenster.fertig()
+            self.fenster.setze_status("Detailsuche abgebrochen.", "warning")
+            return
         except Exception as fehler:
             self.fenster.zeige_fehler("Detailsuche fehlgeschlagen", fehler)
             return
+        finally:
+            self._sucht = False
+            self.suchknopf.configure(text="Details suchen", style="Primary.TButton")
         self.sitzung.ergebnis = ergebnis
         self.sitzung.details_geschrieben = False
         self._fuellen()
         self.fenster.fertig()
         ohne_bta = sum(1 for q in ergebnis.quader.values() if not q.bta)
         text = (f"{len(ergebnis.linien)} Liniendetails und {len(ergebnis.punkte)} Punktdetails in "
-                f"{len(ergebnis.typen)} Typen ({strahl.anzahl} Strahlen).")
+                f"{len(ergebnis.typen)} Typen ({strahl.anzahl} Strahlen). " + self._lesetext(bericht, len(ids)))
         if ohne_bta:
             text += (f" {ohne_bta} {'Element' if ohne_bta == 1 else 'Elemente'} ohne BTA (\"?\" im Typ) – "
                      "Schritt 2 prüfen.")
         self.fenster.setze_status(text, "warning" if ohne_bta or not ergebnis.details else "ok")
+
+    @staticmethod
+    def _lesetext(bericht, gesamt: int) -> str:
+        teile = [f"{bericht.gelesen} von {gesamt} Elementen geprüft"]
+        if bericht.ohne_volumen:
+            teile.append(f"{bericht.ohne_volumen} ohne Volumen (Linien, Flächen …)")
+        if bericht.ohne_bta:
+            teile.append(f"{bericht.ohne_bta} ohne BTA")
+        return teile[0] + (" – übersprungen: " + ", ".join(teile[1:]) if len(teile) > 1 else "") + "."
+
+    def _fortschritt(self, was: str, strahl=None):
+        """Statuszeile höchstens 5x pro Sekunde nachführen und Klicks (Abbrechen) annehmen."""
+        letzte = [0.0]
+        start = time.monotonic()
+
+        def melden(erledigt: int, gesamt: int) -> bool:
+            jetzt = time.monotonic()
+            if jetzt - letzte[0] >= 0.2 or erledigt >= gesamt:
+                letzte[0] = jetzt
+                text = f"{was}: {erledigt} von {gesamt}"
+                if strahl is not None:
+                    text += f", {strahl.anzahl} Strahlen"
+                if erledigt and gesamt:
+                    rest = (jetzt - start) / erledigt * (gesamt - erledigt)
+                    if rest > 5:
+                        text += f", noch etwa {rest / 60:.0f} min" if rest >= 90 else f", noch etwa {rest:.0f} s"
+                self.fenster.setze_status(text + " … (Abbrechen möglich)")
+                self.fenster.root.update()
+            return not self._abbrechen
+
+        return melden
 
     def _fuellen(self) -> None:
         e = self.sitzung.ergebnis

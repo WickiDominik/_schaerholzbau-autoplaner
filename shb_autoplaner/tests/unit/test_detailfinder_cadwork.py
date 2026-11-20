@@ -1,4 +1,5 @@
 import os
+import types
 import unittest
 
 from shb_autoplaner.common import attributes as attr
@@ -86,6 +87,24 @@ class TestAdapter(unittest.TestCase):
         self.assertEqual((quader[11].bta, quader[12].bta, quader[30].bta), ("AW 1", "", "DE 1"))
         self.assertAlmostEqual(quader[11].dicke, 300)
         self.assertEqual(quader[30].name, "DE")
+
+    def test_linien_flaechen_und_ohne_bta_werden_uebersprungen(self):
+        from shb_autoplaner.detailfinder.geometrie import Quader
+
+        flach = Quader(90, (0.0, 0.0, 0.0), ((1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0)), (5000.0, 5000.0, 0.0), "Schnitt")
+        with FakeCadwork(self.vorlage + [flach]) as fake:
+            fake.quader[91] = self.vorlage[0]  # Linie mit Eckpunkten, am Typ erkannt
+            fake.ac.get_element_type = lambda eid: types.SimpleNamespace(is_line=lambda: eid == 91,
+                                                                         is_surface=lambda: False)
+            fake.attribute[(11, attr.BTA_CODE.nummer)] = "AW 1"
+            bericht = cad.Lesebericht()
+            alle = cad.lese_quader([11, 12, 30, 90, 91], bericht=bericht)
+            self.assertEqual([q.element_id for q in alle], [11, 12, 30])
+            self.assertEqual((bericht.gelesen, bericht.ohne_volumen, bericht.ohne_bta), (3, 2, 0))
+            bericht = cad.Lesebericht()
+            mit_bta = cad.lese_quader([11, 12, 30, 90, 91], nur_mit_bta=True, bericht=bericht)
+        self.assertEqual([q.element_id for q in mit_bta], [11, 30])
+        self.assertEqual(bericht.ohne_bta, 3)
 
     def test_ganzer_ablauf_mit_cadwork_strahlen(self):
         with FakeCadwork(self.vorlage) as fake:

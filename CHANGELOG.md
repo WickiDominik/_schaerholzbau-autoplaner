@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.4.0 – 2026-11-27
+
+- Neues Logo (shb / Dach / AUTO, in der Art des Toolcenter-Icons): `icon.png` für das Plugin-Menü in Cadwork, auch als Fenstersymbol. Vorlage als SVG unter `docs/bilder/logo.svg`.
+
 ## 0.5.3.0 – 2026-11-19
 
 - Details suchen viel schneller bei grossen Auswahlen: Paare werden über eine sortierte Bounding-Box-Suche gebildet statt jedes Element mit jedem zu vergleichen (5000 Elemente: unter 1 s statt Minuten).

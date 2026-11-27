@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import traceback
 import tkinter as tk
+from pathlib import Path
 from dataclasses import dataclass, field
 from tkinter import messagebox, ttk
 
@@ -30,6 +31,7 @@ from shb_autoplaner.ui.theme import (
 
 STATUS_FARBEN = {"info": MUTED, "ok": SUCCESS, "warning": WARNING, "error": ERROR}
 FENSTER_GROESSE = (1100, 760)
+ICON_PFAD = Path(__file__).resolve().parents[2] / "icon.png"
 
 
 @dataclass
@@ -66,6 +68,7 @@ class Hauptfenster:
         self.root = root or tk.Tk()
         apply_theme(self.root)
         self.root.title(APP_TITEL)
+        self._icon_setzen()
         from shb_autoplaner.ui.fensterlage import get_window_geometry
 
         place_window(self.root, *FENSTER_GROESSE, offset=get_window_geometry(), min_size=(860, 600))
@@ -202,6 +205,14 @@ class Hauptfenster:
 
     def speichere_einstellungen(self) -> None:
         einstellungen.speichern(self.sitzung.einstellungen)
+
+    def _icon_setzen(self) -> None:
+        """Plugin-Icon auch als Fenstersymbol zeigen (fehlt es, bleibt das Tk-Symbol)."""
+        try:
+            self._icon = tk.PhotoImage(file=str(ICON_PFAD))
+            self.root.iconphoto(False, self._icon)
+        except (tk.TclError, OSError):
+            pass
 
     def schliessen(self) -> None:
         self.speichere_einstellungen()
